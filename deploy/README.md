@@ -70,6 +70,17 @@ docker compose --env-file .env -f deploy/compose.yaml logs -f caddy   # watch th
 
 Open `https://<DOMAIN>`. The browser should show a padlock and ask for microphone permission.
 
+### What visitors see
+
+The server adds a small layer on top of the stock web app (`src/open_llm_vtuber/companion/`). It is injected into the page, so the app itself is not forked:
+
+- **Sign-in screen.** Shown before the app starts. Visitors can sign in or create an account. Without `MONETIZATION_ENABLED` and `REQUIRE_WS_AUTH`, there is no login screen.
+- **Top bar.** Holds the Chat / Game / Cook switcher, with locks on modes the visitor's plan doesn't include. In game and cook modes it adds **Screen** and **Camera** buttons that let the avatar see. The account button shows the visitor's plan.
+- **Plan panel.** Shows today's voice and vision usage, with Upgrade buttons that go to Stripe Checkout and Manage billing for the Stripe portal. After payment, the page unlocks the new plan without a reload.
+- **Server address.** The app's address settings point at your domain automatically.
+
+The prices on the plan cards come from `PRICE_LABELS` in `monetization/tiers.py`. Keep them in step with your Stripe prices.
+
 ## 6. Webhooks
 
 | Service | URL to register | Secret in `.env` |

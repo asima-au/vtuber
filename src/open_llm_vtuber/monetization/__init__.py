@@ -51,7 +51,7 @@ class Monetization:
     def install(self, app: FastAPI) -> None:
         """Add routes and rate limiting. Call before adding CORS middleware so
         429 responses still carry CORS headers."""
-        app.include_router(build_auth_router(self.auth))
+        app.include_router(build_auth_router(self.auth, self.meter))
         if self.billing:
             app.include_router(self.billing.router())
         else:

@@ -18,6 +18,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
+from .metering import UsageMeter
 from .settings import MonetizationSettings
 from .store import EmailTaken, MonetizationStore, User
 from .tiers import entitlements_for
@@ -145,8 +146,19 @@ def _validate_email(email: str) -> str:
     return email
 
 
-def build_auth_router(auth: AuthService) -> APIRouter:
+def build_auth_router(
+    auth: AuthService, meter: Optional[UsageMeter] = None
+) -> APIRouter:
     router = APIRouter(prefix="/auth", tags=["auth"])
+
+    def _usage(user: User) -> Optional[dict]:
+        if meter is None:
+            return None
+        usage = auth.store.get_usage(user.id, meter.today())
+        return {
+            "voice_seconds": round(usage.voice_seconds, 1),
+            "vision_calls": usage.vision_calls,
+        }
 
     def _account(user: User) -> dict:
         ent = entitlements_for(user.tier)
@@ -158,6 +170,7 @@ def build_auth_router(auth: AuthService) -> APIRouter:
             "modes": sorted(ent.modes),
             "voice_seconds_per_day": ent.voice_seconds_per_day,
             "vision_calls_per_day": ent.vision_calls_per_day,
+            "usage_today": _usage(user),
         }
 
     @router.post("/signup", status_code=201)

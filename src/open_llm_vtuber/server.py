@@ -19,6 +19,7 @@ from .service_context import ServiceContext
 from .config_manager.utils import Config
 from .monetization import Monetization
 from .monetization.log_redaction import install_log_redaction
+from .companion import install_companion
 
 
 # Create a custom StaticFiles class that adds CORS headers
@@ -156,6 +157,10 @@ class WebSocketServer:
             CORSStaticFiles(directory="web_tool", html=True),
             name="web_tool",
         )
+
+        # Browser add-on (login, plans, modes, screen sharing) injected into
+        # the web app's index page; must come before the catch-all mount.
+        install_companion(self.app, config, self.monetization)
 
         # Mount main frontend last (as catch-all)
         self.app.mount(

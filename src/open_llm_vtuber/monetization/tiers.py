@@ -50,6 +50,10 @@ ENTITLEMENTS = {
     ),
 }
 
+# Shown on the plan picker only. Stripe's price objects decide what is charged,
+# so keep these in step with STRIPE_PRICE_PRO / STRIPE_PRICE_VIP.
+PRICE_LABELS = {Tier.FREE: "$0", Tier.PRO: "$14.99/mo", Tier.VIP: "$29.99/mo"}
+
 # Stripe subscription statuses that keep paid access on.
 ACTIVE_STATUSES = frozenset({"active", "trialing"})
 

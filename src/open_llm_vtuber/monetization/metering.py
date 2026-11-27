@@ -20,6 +20,9 @@ class UsageMeter:
         self._store = store
         self._today = today
 
+    def today(self) -> str:
+        return self._today()
+
     def mode_allowed(self, user: User, mode: str) -> bool:
         return mode in entitlements_for(user.tier).modes
 
