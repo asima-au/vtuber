@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · VTuber</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #0d0f17;
+  --surface: #151826;
+  --surface-2: #1b1f30;
+  --line: #262b40;
+  --grid: #222739;
+  --fg: #eceef7;
+  --muted: #9aa1bb;
+  --faint: #6c7390;
+  --accent: #8b7bff;
+  --accent-ink: #c9c1ff;
+  --aqua: #5ad1e6;
+  --good: #4fd18b;
+  --warn: #ffc261;
+  --bad: #ff6b81;
+  --radius: 12px;
+  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: progress; }
+:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+
+/* ---- shell ---- */
+header.top {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 12px 24px; background: rgba(13, 15, 23, .88);
+  border-bottom: 1px solid var(--line); backdrop-filter: blur(10px);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
+.orb { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--aqua) 30%, var(--accent) 75%); }
+nav.tabs { display: flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+nav.tabs button { border: 0; background: none; color: var(--muted); padding: 6px 14px; border-radius: 999px; white-space: nowrap; flex: none; }
+nav.tabs button:hover { color: var(--fg); }
+nav.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.live-dot { display: inline-flex; align-items: center; gap: 6px; }
+.live-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.live-dot.stale::before { background: var(--warn); }
+main { max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+
+/* ---- KPI tiles ---- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.kpi { display: grid; gap: 4px; align-content: start; }
+.kpi .label { color: var(--muted); font-size: 12.5px; }
+.kpi .value { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .sub { color: var(--muted); font-size: 12.5px; }
+
+/* ---- charts ---- */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
+.chart .bar { fill: var(--accent); }
+.chart .hit { fill: transparent; }
+.chart .hit:hover + .bar, .chart g.col:hover .bar { fill: var(--accent-ink); }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { fill: var(--faint); font-size: 11px; font-family: var(--font); }
+.chart .total { color: var(--muted); font-size: 12.5px; }
+.tip {
+  position: absolute; pointer-events: none; z-index: 5; transform: translate(-50%, calc(-100% - 8px));
+  padding: 6px 9px; border-radius: 8px; background: #0a0c13; border: 1px solid var(--line);
+  font-size: 12.5px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.4);
+}
+.tip b { font-variant-numeric: tabular-nums; }
+
+/* ---- tables ---- */
+.table-wrap { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; }
+.email { font-weight: 500; word-break: break-all; }
+.empty { padding: 28px 10px; text-align: center; color: var(--muted); }
+.tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--surface-2); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+.tier { margin-left: 0; }
+.tier-pro { background: rgba(139,123,255,.25); color: var(--accent-ink); }
+.tier-vip { background: linear-gradient(135deg, #f7c86b, #ff8fb1); color: #2a1630; }
+.tag.bad { background: rgba(255,107,129,.16); color: #ffc2cc; }
+.tag.good { background: rgba(79,209,139,.15); color: #b6f0cf; }
+.tag.warn { background: rgba(255,194,97,.15); color: #ffe0ad; }
+.tag.info { background: rgba(90,209,230,.14); color: #c4f2fa; }
+.meter { width: 64px; height: 5px; border-radius: 99px; background: var(--grid); overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+.meter span { display: block; height: 100%; background: var(--aqua); border-radius: inherit; }
+.meter.hot span { background: var(--warn); }
+.actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.btn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; white-space: nowrap; }
+.btn:hover { border-color: #3a4160; }
+.btn.danger { color: #ffc2cc; }
+.btn.danger:hover { border-color: rgba(255,107,129,.6); }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+select.btn { padding-right: 6px; }
+
+/* ---- toolbar ---- */
+.toolbar { display: flex; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; min-width: min(100%, 300px); }
+.toolbar input[type=search] { height: 34px; flex: 1; min-width: 0; max-width: 320px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.toolbar select { height: 34px; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+/* ---- login / notices ---- */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: radial-gradient(60% 50% at 20% 10%, rgba(139,123,255,.25), transparent 70%), var(--bg); }
+.gate .card { width: min(380px, 100%); padding: 28px; display: grid; gap: 12px; }
+.gate label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.gate input { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+.gate .btn { height: 42px; }
+.error { color: var(--bad); min-height: 1.4em; font-size: 13px; margin: 0; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 10px; background: #0a0c13; border: 1px solid var(--line); border-left: 3px solid var(--good); box-shadow: 0 8px 24px rgba(0,0,0,.5); max-width: calc(100vw - 32px); }
+.toast.bad { border-left-color: var(--bad); }
+
+@media (max-width: 720px) {
+  header.top { padding: 10px 16px; position: static; }
+  nav.tabs { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  main { padding: 16px; }
+  .who .email-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<section class="gate" id="gate" hidden>
+  <form class="card" id="login">
+    <div class="brand"><span class="orb"></span>Admin</div>
+    <p class="muted small" id="gate-note" style="margin:0">Sign in with an admin account.</p>
+    <label>Email <input type="email" name="email" autocomplete="email" required></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="error" id="login-error" role="alert"></p>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand"><span class="orb"></span>Admin</div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="users" aria-selected="false">Users</button>
+      <button role="tab" data-tab="stream" aria-selected="false">Stream events</button>
+      <button role="tab" data-tab="audit" aria-selected="false">Admin log</button>
+    </nav>
+    <div class="who">
+      <span class="live-dot" id="fresh" title="Refreshes every 15 seconds">Live</span>
+      <span class="email-label" id="admin-email"></span>
+      <button class="btn" id="signout">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overview -->
+    <div data-panel="overview" style="display:grid; gap:24px">
+      <div class="kpis" id="kpis"></div>
+      <div class="charts">
+        <div class="card chart" id="chart-signups"></div>
+        <div class="card chart" id="chart-voice"></div>
+        <div class="card chart" id="chart-vision"></div>
+      </div>
+      <div class="card">
+        <div class="section-head">
+          <h2>Live sessions</h2>
+          <span class="muted small" id="sessions-note"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Who</th><th>Plan</th><th>Mode</th><th>Activity</th><th class="num">Connected</th><th></th></tr></thead>
+            <tbody id="sessions"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users -->
+    <div data-panel="users" class="card" hidden>
+      <div class="section-head">
+        <h2>Users</h2>
+        <form class="toolbar" id="user-filter" role="search">
+          <input type="search" name="q" placeholder="Search by email" aria-label="Search by email">
+          <select class="btn" name="tier" aria-label="Plan">
+            <option value="">All plans</option><option value="free">Free</option><option value="pro">Pro</option><option value="vip">VIP</option>
+          </select>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Email</th><th>Plan</th><th>Joined</th><th>Today</th><th class="num">Last 7 days</th><th class="num">Actions</th></tr></thead>
+          <tbody id="users"></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="user-count"></span><button class="btn" id="prev">Previous</button><button class="btn" id="next">Next</button></div>
+    </div>
+
+    <!-- Stream events -->
+    <div data-panel="stream" class="card" hidden>
+      <div class="section-head"><h2>Recent stream events</h2><span class="muted small" id="queue-note"></span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Event</th><th>Viewer</th><th class="num">Value</th><th>Message</th><th>Status</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Audit -->
+    <div data-panel="audit" class="card" hidden>
+      <div class="section-head"><h2>Admin log</h2><span class="muted small">Every change made from this dashboard</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>User</th><th>Details</th></tr></thead>
+          <tbody id="audit"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/companion/admin.js"></script>
+</body>
+</html>

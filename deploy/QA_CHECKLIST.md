@@ -79,13 +79,22 @@ Setup: `stripe listen --forward-to https://$D/billing/webhook` (or use the dashb
 - [ ] The relay endpoint accepts a correctly signed body and rejects a bad signature or an unknown `kind`.
 - [ ] Events reach **only** the `STREAM_OWNER_EMAIL` session, and viewers never trigger them.
 
-## 9. Logs and privacy
+## 9. Admin dashboard
+
+- [ ] `/admin` with a non-admin account says "This account isn't an admin". The API returns 403 for it and 401 without a login.
+- [ ] Without `ADMIN_EMAILS`, the page says the dashboard is off.
+- [ ] Revenue matches Stripe's MRR for the same day; comped users are not counted.
+- [ ] Giving a free user Pro unlocks game/cook for them without reconnecting. Changing a Stripe payer's plan is refused.
+- [ ] Disabling a user ends their live session at once, and they can't sign in. Enabling lets them back in.
+- [ ] Each action appears in the Admin log with your email.
+
+## 10. Logs and privacy
 
 - [ ] After a login and WebSocket connection, `docker compose logs app caddy | grep -c "token=ey"` returns **0**. The app logs `token=REDACTED`, and the Caddy log omits it.
 - [ ] Caddy logs contain no `Authorization` or `Cookie` headers.
 - [ ] Chat history and the database are stored only in the named volumes.
 
-## 10. Failure scenarios
+## 11. Failure scenarios
 
 - [ ] Stopping the app container makes Caddy return 502, and the healthcheck turns unhealthy. On restart, it recovers by itself.
 - [ ] An invalid `ANTHROPIC_API_KEY` shows a user-facing error, the server does not crash, and the key is not echoed.

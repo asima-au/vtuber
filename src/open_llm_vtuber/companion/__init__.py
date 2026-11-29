@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, Response
 from starlette.staticfiles import StaticFiles
 
 from ..config_manager.utils import Config
@@ -96,4 +96,14 @@ def install_companion(
 
     app.add_api_route("/", index, methods=["GET"], include_in_schema=False)
     app.add_api_route("/index.html", index, methods=["GET"], include_in_schema=False)
+
+    async def admin_page() -> Response:
+        # Public shell only: every number on it comes from /admin/api, which
+        # checks ADMIN_EMAILS on each request.
+        return FileResponse(
+            STATIC_DIR / "admin.html",
+            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+        )
+
+    app.add_api_route("/admin", admin_page, methods=["GET"], include_in_schema=False)
     app.mount("/companion", StaticFiles(directory=str(STATIC_DIR)), name="companion")

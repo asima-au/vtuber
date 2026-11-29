@@ -10,6 +10,7 @@ from typing import Optional
 from fastapi import FastAPI
 from loguru import logger
 
+from .admin import build_admin_router
 from .auth import AuthService, build_auth_router
 from .billing import StripeBillingRouter, StripeClient
 from .metering import UsageMeter
@@ -31,6 +32,8 @@ class Monetization:
         self.store = store or MonetizationStore(settings.db_path)
         self.auth = AuthService(self.store, settings)
         self.meter = UsageMeter(self.store)
+        # Set by the WebSocket route; read by the admin dashboard.
+        self.sessions = None
         self.billing = (
             StripeBillingRouter(self.auth, self.store, settings, stripe)
             if settings.stripe_enabled
@@ -59,6 +62,17 @@ class Monetization:
                 "Stripe is not fully configured; /billing routes are disabled."
             )
         app.include_router(self.stream.router())
+        if self.settings.admin_emails:
+            app.include_router(
+                build_admin_router(
+                    self.auth,
+                    self.store,
+                    self.meter,
+                    self.stream,
+                    self.settings.admin_emails,
+                    lambda: self.sessions,
+                )
+            )
         app.add_middleware(
             RateLimitMiddleware,
             rate_per_min=self.settings.http_rate_per_min,

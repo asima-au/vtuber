@@ -81,6 +81,18 @@ The server adds a small layer on top of the stock web app (`src/open_llm_vtuber/
 
 The prices on the plan cards come from `PRICE_LABELS` in `monetization/tiers.py`. Keep them in step with your Stripe prices.
 
+### Admin dashboard
+
+Open `https://<DOMAIN>/admin` and sign in with an account listed in `ADMIN_EMAILS`. Create the account on the main page first, then add its email to `.env` and restart the app. The server refuses everyone else; the page itself holds no data.
+
+- **Overview.** Estimated monthly revenue from active Stripe subscriptions, paying users, signups, today's voice and vision use, 30-day and 14-day charts, and who is connected now (with a Disconnect button). Refreshes every 15 seconds.
+- **Users.** Search, filter by plan, and per-user actions:
+  - **Give a plan** without payment. It shows as *comped* and isn't counted as revenue. Users who pay through Stripe can only be changed in Stripe.
+  - **Reset today** gives back the user's daily voice minutes and vision calls.
+  - **Disable** signs the user out at once and blocks sign-in until you enable the account again.
+- **Stream events.** The last 100 tips, subs, raids and follows, with whether each was spoken, dropped or arrived while the streamer was offline.
+- **Admin log.** Every change made from the dashboard, with who made it. Stored in the database, so it survives restarts.
+
 ## 6. Webhooks
 
 | Service | URL to register | Secret in `.env` |

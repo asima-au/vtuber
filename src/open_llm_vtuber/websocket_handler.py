@@ -2,6 +2,7 @@ from typing import Dict, List, Optional, Callable, TypedDict
 from fastapi import WebSocket, WebSocketDisconnect
 import asyncio
 import json
+import time
 from enum import Enum
 import numpy as np
 from loguru import logger
@@ -81,6 +82,7 @@ class WebSocketHandler:
         self.client_users: Dict[str, Optional[User]] = {}
         self.client_rate_buckets: Dict[str, TokenBucket] = {}
         self.client_connections: Dict[str, WebSocket] = {}
+        self.client_connected_at: Dict[str, float] = {}
         self.client_contexts: Dict[str, ServiceContext] = {}
         self.chat_group_manager = ChatGroupManager()
         self.current_conversation_tasks: Dict[str, Optional[asyncio.Task]] = {}
@@ -131,6 +133,7 @@ class WebSocketHandler:
         """
         try:
             self.client_users[client_uid] = user
+            self.client_connected_at[client_uid] = time.time()
             if self.monetization:
                 self.client_rate_buckets[client_uid] = TokenBucket(
                     self.monetization.settings.ws_messages_per_min
@@ -374,6 +377,7 @@ class WebSocketHandler:
 
         # Clean up other client data
         self.client_users.pop(client_uid, None)
+        self.client_connected_at.pop(client_uid, None)
         self.client_rate_buckets.pop(client_uid, None)
         self.client_connections.pop(client_uid, None)
         self.client_contexts.pop(client_uid, None)
@@ -394,6 +398,7 @@ class WebSocketHandler:
     async def _cleanup_failed_connection(self, client_uid: str) -> None:
         """Clean up failed connection data"""
         self.client_users.pop(client_uid, None)
+        self.client_connected_at.pop(client_uid, None)
         self.client_rate_buckets.pop(client_uid, None)
         self.client_connections.pop(client_uid, None)
         self.client_contexts.pop(client_uid, None)
@@ -700,17 +705,18 @@ class WebSocketHandler:
         task = asyncio.create_task(self._run_system_event(client_uid, text, images))
         task.add_done_callback(_log_task_error)
 
-    async def deliver_stream_event(self, event: StreamEvent) -> None:
-        """Speak one stream event on the streamer's newest session; waits until spoken."""
+    async def deliver_stream_event(self, event: StreamEvent) -> bool:
+        """Speak one stream event on the streamer's newest session; waits until spoken.
+        Returns False when no streamer session is connected."""
         if not self.monetization:
-            return
+            return False
         target = None
         for uid in self.client_connections:  # dicts keep insertion order
             if self.monetization.is_stream_owner(self.client_users.get(uid)):
                 target = uid
         if target is None:
             logger.debug(f"No streamer session connected; dropping {event.kind} event")
-            return
+            return False
         context = self.client_contexts.get(target)
         mode = (
             context.mode_manager.mode.value
@@ -723,6 +729,58 @@ class WebSocketHandler:
                 await task
             except (asyncio.CancelledError, Exception):
                 pass  # interrupted or failed; move on to the next event
+        return True
+
+    # ---- admin
+
+    def live_sessions(self) -> List[dict]:
+        """Connected sessions, oldest first, for the admin dashboard."""
+        now = time.time()
+        sessions = []
+        for uid in list(self.client_connections):
+            user = self.client_users.get(uid)
+            context = self.client_contexts.get(uid)
+            manager = getattr(context, "mode_manager", None) if context else None
+            frame = manager.vision.latest_frame() if manager else None
+            task = self.current_conversation_tasks.get(uid)
+            sessions.append(
+                {
+                    "id": uid,
+                    "user_id": user.id if user else None,
+                    "email": user.email if user else None,
+                    "tier": user.tier.value if user else None,
+                    "mode": manager.mode.value if manager else None,
+                    "connected_for_s": round(
+                        now - self.client_connected_at.get(uid, now)
+                    ),
+                    "sharing": frame.source if frame else None,
+                    "speaking": bool(task and not task.done()),
+                    "timers": len(manager.timers.remaining()) if manager else 0,
+                }
+            )
+        return sessions
+
+    async def disconnect_session(self, client_uid: str, reason: str = "") -> bool:
+        """Close one session. Its normal disconnect handling then cleans up."""
+        websocket = self.client_connections.get(client_uid)
+        if websocket is None:
+            return False
+        try:
+            await websocket.close(code=4403, reason=reason[:100])
+        except Exception as e:  # already closing
+            logger.debug(f"Admin disconnect of {client_uid}: {e}")
+        return True
+
+    async def disconnect_user(self, user_id: str, reason: str = "") -> int:
+        """Close every session of one account. Returns how many were closed."""
+        uids = [
+            uid
+            for uid, user in list(self.client_users.items())
+            if user is not None and user.id == user_id
+        ]
+        for uid in uids:
+            await self.disconnect_session(uid, reason)
+        return len(uids)
 
     async def _run_system_event(
         self, client_uid: str, text: str, images: Optional[List[dict]]

@@ -40,6 +40,7 @@ class MonetizationSettings(BaseModel):
     twitch_eventsub_secret: str = ""
     stream_webhook_secret: str = ""
     stream_owner_email: str = ""
+    admin_emails: frozenset = frozenset()  # accounts allowed into /admin
     stream_queue_size: int = Field(200, ge=1)
 
     http_rate_per_min: int = Field(60, ge=1)
@@ -79,6 +80,9 @@ class MonetizationSettings(BaseModel):
             twitch_eventsub_secret=_env("TWITCH_EVENTSUB_SECRET"),
             stream_webhook_secret=_env("STREAM_WEBHOOK_SECRET"),
             stream_owner_email=_env("STREAM_OWNER_EMAIL").lower(),
+            admin_emails=frozenset(
+                e.strip().lower() for e in _env("ADMIN_EMAILS").split(",") if e.strip()
+            ),
             stream_queue_size=int(_env("STREAM_QUEUE_SIZE", "200")),
             http_rate_per_min=int(_env("HTTP_RATE_PER_MIN", "60")),
             ws_messages_per_min=int(_env("WS_MESSAGES_PER_MIN", "30")),

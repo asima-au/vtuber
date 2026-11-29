@@ -22,8 +22,9 @@ import json
 import re
 import time
 import unicodedata
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
@@ -138,6 +139,7 @@ class PriorityEventQueue:
         self._heap: List[tuple] = []
         self._seq = itertools.count()
         self._not_empty = asyncio.Event()
+        self.last_evicted: Optional[StreamEvent] = None
 
     def __len__(self) -> int:
         return len(self._heap)
@@ -145,12 +147,14 @@ class PriorityEventQueue:
     def put(self, event: StreamEvent) -> bool:
         """Add an event. Returns False if it was dropped for being lowest priority."""
         item = (-event.priority, next(self._seq), event)
+        self.last_evicted = None
         if len(self._heap) >= self._maxsize:
             lowest = max(self._heap)  # largest tuple = lowest priority, newest
             if item >= lowest:
                 return False
             self._heap.remove(lowest)
             heapq.heapify(self._heap)
+            self.last_evicted = lowest[2]
         heapq.heappush(self._heap, item)
         self._not_empty.set()
         return True
@@ -301,7 +305,10 @@ def verify_relay_signature(
 # ---- ingestor
 
 
-StreamDispatch = Callable[[StreamEvent], Awaitable[None]]
+# Returns False when no streamer session was connected to receive the event.
+StreamDispatch = Callable[[StreamEvent], Awaitable[Optional[bool]]]
+
+RECENT_EVENTS = 100
 
 
 class StreamEventIngestor:
@@ -317,11 +324,25 @@ class StreamEventIngestor:
         self.relay_secret = relay_secret
         self.queue = PriorityEventQueue(queue_size)
         self._consumer: Optional[asyncio.Task] = None
+        # What happened to recent events, newest last (for the admin dashboard).
+        self.recent: Deque[dict] = deque(maxlen=RECENT_EVENTS)
+
+    def _log(self, event: StreamEvent, status_: str) -> None:
+        self.recent.append({"event": event, "at": time.time(), "status": status_})
+
+    def _mark(self, event: StreamEvent, status_: str) -> None:
+        for entry in reversed(self.recent):
+            if entry["event"] is event:
+                entry["status"] = status_
+                return
 
     def submit(self, event: StreamEvent) -> bool:
         accepted = self.queue.put(event)
         if not accepted:
             logger.info(f"Stream queue full; dropped {event.kind} from {event.viewer}")
+        self._log(event, "queued" if accepted else "dropped")
+        if self.queue.last_evicted is not None:
+            self._mark(self.queue.last_evicted, "dropped")
         return accepted
 
     def start(self, dispatch: StreamDispatch) -> None:
@@ -339,11 +360,16 @@ class StreamEventIngestor:
     async def _consume(self, dispatch: StreamDispatch) -> None:
         while True:
             event = await self.queue.get()
+            self._mark(event, "speaking")
             try:
-                await dispatch(event)
+                delivered = await dispatch(event)
+                self._mark(
+                    event, "no streamer online" if delivered is False else "spoken"
+                )
             except asyncio.CancelledError:
                 raise
             except Exception as e:
+                self._mark(event, "failed")
                 logger.error(f"Stream event dispatch failed: {e}")
 
     def router(self) -> APIRouter:

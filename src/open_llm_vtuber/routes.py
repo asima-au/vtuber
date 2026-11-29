@@ -34,6 +34,7 @@ def init_client_ws_route(
     ws_handler = WebSocketHandler(default_context_cache, monetization=monetization)
 
     if monetization:
+        monetization.sessions = ws_handler  # live session view for /admin
 
         @router.on_event("startup")
         async def start_stream_consumer() -> None:

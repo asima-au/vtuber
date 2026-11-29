@@ -122,7 +122,8 @@ class AuthService:
         if not token:
             return None
         user_id = decode_token(token, self.settings.jwt_secret)
-        return self.store.get_user(user_id) if user_id else None
+        user = self.store.get_user(user_id) if user_id else None
+        return None if user is None or user.disabled else user
 
     def current_user(self, authorization: Optional[str] = Header(None)) -> User:
         token = None
@@ -190,6 +191,8 @@ def build_auth_router(
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
         if not verify_password(body.password, user.password_hash):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
+        if user.disabled:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is disabled")
         return {"token": auth.issue(user), "account": _account(user)}
 
     @router.get("/me")
